@@ -1,0 +1,33 @@
+{
+    "name": "ogbon/ogbon-php",
+    "description": "Ogbon's server SDK for PHP: check Agent protection tokens, report challenge outcomes and verify webhooks.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["ogbon", "bot protection", "ai agents", "fraud", "security", "laravel"],
+    "homepage": "https://docs.ogbon.com/sdks/php",
+    "support": {
+        "issues": "https://github.com/ogbonhq/ogbon-php/issues",
+        "source": "https://github.com/ogbonhq/ogbon-php",
+        "docs": "https://docs.ogbon.com/sdks/php"
+    },
+    "require": {
+        "php": ">=8.1",
+        "ext-curl": "*",
+        "ext-json": "*"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^10.5 || ^11.0"
+    },
+    "autoload": {
+        "psr-4": { "Ogbon\\": "src/" }
+    },
+    "autoload-dev": {
+        "psr-4": { "Ogbon\\Tests\\": "tests/" }
+    },
+    "scripts": {
+        "test": "phpunit"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}
