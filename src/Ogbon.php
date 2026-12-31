@@ -26,7 +26,7 @@ use Ogbon\Http\HttpClient;
  */
 final class Ogbon
 {
-    public const VERSION = '1.0.0';
+    public const VERSION = '1.1.0';
     public const DEFAULT_BASE_URL = 'https://api.ogbon.com/v1';
     public const DEFAULT_TIMEOUT = 2.0;
     public const TOKEN_HEADER = 'X-Ogbon-Token';
@@ -67,6 +67,9 @@ final class Ogbon
      * never throws and treats a failure as "challenge".
      *
      * @param mixed $params The details being approved, checked against a passkey proof.
+     * @param array<string, string|int|null> $links Who the request is about, such as ['phone' => '+234 801 000 0001'] or
+     *     ['student_number' => 'ST-113']. Up to five, with names you choose. Ogbon uses them to link the devices behind one
+     *     attack. Each value is scrambled with your secret key before it is sent, so Ogbon can match values but never sees them.
      */
     public function verdict(
         ?string $token = null,
@@ -77,6 +80,7 @@ final class Ogbon
         ?string $userAgent = null,
         mixed $params = null,
         ?string $cardHash = null,
+        array $links = [],
     ): Verdict {
         $body = self::clean([
             'token' => $token,
@@ -87,6 +91,7 @@ final class Ogbon
             'user_agent' => $userAgent,
             'params' => $params,
             'card_hash' => $cardHash,
+            'links' => $this->scrambleLinks($links),
         ]);
 
         return Verdict::fromArray($this->post('/protect/verdicts', $body));
@@ -106,15 +111,44 @@ final class Ogbon
         mixed $params = null,
         ?string $cardHash = null,
         bool $requireToken = true,
+        array $links = [],
     ): Verdict {
         if ($requireToken && ($token === null || $token === '')) {
             return Verdict::fallbackToChallenge(self::FALLBACK_MISSING_TOKEN);
         }
         try {
-            return $this->verdict($token, $action, $email, $ip, $path, $userAgent, $params, $cardHash);
+            return $this->verdict($token, $action, $email, $ip, $path, $userAgent, $params, $cardHash, $links);
         } catch (OgbonException $e) {
             return Verdict::fallbackToChallenge(self::reasonFor($e));
         }
+    }
+
+    /**
+     * Scrambles each value with the secret key, so it leaves your server as something Ogbon can match but not read. The
+     * same value written two ways, such as "ST-113" and "st-113 ", should match.
+     *
+     * @param array<string, string|int|null> $links
+     * @return array<string, string>|null
+     */
+    private function scrambleLinks(array $links): ?array
+    {
+        $out = [];
+        foreach ($links as $name => $value) {
+            $text = trim((string) preg_replace('/\s+/u', ' ', self::lower((string) $value)));
+            if (str_starts_with((string) $name, 'phone') && preg_match('/^[+\d\s().-]+$/', $text)) {
+                $text = (string) preg_replace('/[\s().-]/', '', $text);
+            }
+            if ($text !== '') {
+                $out[$name] = hash_hmac('sha256', $text, $this->secretKey);
+            }
+        }
+
+        return $out ?: null;
+    }
+
+    private static function lower(string $text): string
+    {
+        return function_exists('mb_strtolower') ? mb_strtolower($text, 'UTF-8') : strtolower($text);
     }
 
     /**

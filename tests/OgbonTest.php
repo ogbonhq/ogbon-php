@@ -58,6 +58,14 @@ final class OgbonTest extends TestCase
         self::assertSame(['token' => 'otk_1', 'action' => 'signup', 'email' => 'ada@example.com', 'ip' => '102.89.23.4'], $req['body']);
     }
 
+    public function testLinksAreScrambledBeforeTheyLeaveTheServer(): void
+    {
+        $this->ogbon->verdict(token: 'otk_1', links: ['phone' => '+234 (801) 000-0001', 'student_number' => " ST-113  É ", 'promo_code' => '', 'company' => null]);
+        self::assertSame(['token' => 'otk_1', 'links' => ['phone' => 'ab9fbad1473659f0e8dd42c06cd67ce0a32e160a118f26df2d626f57824de9e2', 'student_number' => 'dbfc7e51662cb7ec22debbc33179a40ca5213dc9bd9ee3715712b1014fd39bc5']], $this->fake->requests[0]['body']);
+        $this->ogbon->check(token: 'otk_1', links: ['phone' => null]);
+        self::assertSame(['token' => 'otk_1'], $this->fake->requests[1]['body']);
+    }
+
     public function testTestEmailsGiveBlockAndChallenge(): void
     {
         $blocked = $this->ogbon->verdict(token: 't', email: 'a+block@example.com');
